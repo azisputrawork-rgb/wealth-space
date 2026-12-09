@@ -31,6 +31,20 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 @media(max-width:950px){.app{grid-template-columns:1fr}.side{padding:15px 20px;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;border-right:0;border-bottom:1px solid #27312c}.nav{display:flex;gap:3px}.side-note{display:none}.cards{grid-template-columns:1fr 1fr}.cards .card:first-child{grid-column:1/-1}.layout{grid-template-columns:1fr}}
 @media(max-width:600px){main{padding:24px 14px 36px}.top{align-items:flex-start;flex-direction:column;gap:14px}.top h1{font-size:28px}.side{gap:8px;padding:13px 12px}.brand{font-size:14px;padding:0 4px;white-space:nowrap}.nav a{font-size:11px;padding:8px 9px}.cards{grid-template-columns:1fr}.cards .card:first-child{grid-column:auto}.panel{padding:17px}.two{grid-template-columns:1fr}.wallet-input{grid-template-columns:1fr 125px}}
 
+
+.category-overview{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;align-items:center}
+.pie-wrap{display:flex;justify-content:center;align-items:center;padding:8px}
+.pie-chart{width:190px;height:190px;border-radius:50%;background:conic-gradient(#35443b 0deg 360deg);box-shadow:0 8px 28px rgba(0,0,0,.2)}
+.category-legend{display:grid;gap:12px}
+.category-line{display:grid;grid-template-columns:minmax(90px,1fr) auto auto;gap:12px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.category-label{display:flex;align-items:center;gap:8px;min-width:0}
+.category-dot{width:10px;height:10px;border-radius:3px;flex:none}
+.category-name{font-size:12px;color:#dce5dd;overflow-wrap:anywhere}
+.category-amount{font-size:12px;font-weight:700;text-align:right;white-space:nowrap}
+.category-percent{font-size:11px;color:#9aa89f;text-align:right;min-width:48px}
+.category-total{display:flex;justify-content:space-between;padding-top:12px;font-size:12px}
+@media(max-width:600px){.category-overview{grid-template-columns:1fr;gap:10px}.pie-chart{width:170px;height:170px}.category-line{grid-template-columns:minmax(75px,1fr) auto auto;gap:7px}.category-amount{font-size:11px}}
+
 </style>
 </head>
 <body>
@@ -47,7 +61,7 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 <p class="muted" style="font-size:11px;margin:-5px 0 18px">Catatan: karena setiap wallet hanya memakai satu input nominal, perubahan nilai antar tanggal dapat mencakup setor/tarik dana. Untuk return investasi yang benar-benar akurat, arus kas perlu dicatat terpisah.</p>
 <div class="layout">
 <div>
-<section class="panel" id="dashboard"><div class="panel-head"><h2>Komposisi aset</h2><span class="muted" id="snapshotDate">Belum ada data</span></div><div id="allocation"><div class="empty">Simpan snapshot pertama untuk melihat alokasi aset.</div></div></section>
+<section class="panel" id="dashboard"><div class="panel-head"><h2>Komposisi aset per kategori</h2><span class="muted" id="snapshotDate">Belum ada data</span></div><div id="allocation"><div class="empty">Simpan snapshot pertama untuk melihat alokasi aset.</div></div></section>
 <section class="panel"><div class="panel-head"><h2>Perkembangan total aset</h2><span class="tag">Berdasarkan snapshot</span></div><div class="chart" id="growthChart"><div class="empty">Grafik akan muncul setelah ada snapshot.</div></div></section>
 <section class="panel" id="wallets"><div class="panel-head"><h2>Daftar wallet</h2><button class="soft small" id="addWalletBtn">+ Tambah wallet</button></div><div style="overflow-x:auto"><table><thead><tr><th>Wallet</th><th>Kategori</th><th>Saldo terakhir</th><th>Persentase</th><th></th></tr></thead><tbody id="walletTable"><tr><td colspan="5" class="empty">Belum ada wallet. Tambahkan wallet terlebih dahulu.</td></tr></tbody></table></div></section>
 </div>
@@ -69,6 +83,9 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 <!-- Supabase JavaScript client (v2) must load before the app script below. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// Isi dua konstanta ini sebelum deploy agar semua perangkat otomatis memakai project Supabase yang sama.
+const SUPABASE_URL='ISI_SUPABASE_PROJECT_URL_DI_SINI';
+const SUPABASE_PUBLISHABLE_KEY='ISI_SUPABASE_PUBLISHABLE_KEY_DI_SINI';
 const KEY='wealth-tracker-v1';
 const colors=['#4778ee','#22a884','#a17be8','#e4a34b','#df7184','#55a9bd','#8795a9'];
 let state=load();
@@ -95,9 +112,35 @@ function render(){
  renderAllocation(snap,total);renderWallets(snap,total);let inputSnap=state.snapshots.find(x=>x.date===document.getElementById('snapshotDateInput').value)||null;renderInputs(inputSnap);renderHistory();renderChart();renderCategories();
 }
 function renderDashboardDate(){let sel=document.getElementById('dashboardDateSelect');if(!sel)return;let old=selectedDashboardDate;let snaps=sorted().reverse();sel.innerHTML=snaps.map(x=>`<option value="${x.date}">${fmtDate(x.date)}</option>`).join('')||'<option value="">Belum ada snapshot</option>';if(snaps.some(x=>x.date===old))sel.value=old;else if(snaps.length){selectedDashboardDate=snaps[0].date;sel.value=selectedDashboardDate}else{selectedDashboardDate='';}}
-function renderAllocation(snap,total){let el=document.getElementById('allocation');if(!snap||!total){el.innerHTML='<div class="empty">Simpan snapshot dengan saldo untuk melihat alokasi aset.</div>';return}
- let sums={};snap.values.forEach(v=>{let w=state.wallets.find(x=>x.id===v.walletId);let category=v.category||w?.category||'Lainnya';sums[category]=(sums[category]||0)+Number(v.amount||0)});
- el.innerHTML=Object.entries(sums).sort((a,b)=>b[1]-a[1]).map(([cat,val],i)=>`<div class="alloc-row"><span class="name">${esc(cat)}</span><div><div class="bar"><i style="width:${val/total*100}%;background:${colors[i%colors.length]}"></i></div></div><strong>${(val/total*100).toFixed(1)}%</strong></div>`).join('')+`<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:16px;display:flex;justify-content:space-between;font-size:12px"><span class="muted">Total komposisi</span><b>100%</b></div>`;
+function renderAllocation(snap,total){
+ let el=document.getElementById('allocation');
+ if(!snap||!total){el.innerHTML='<div class="empty">Simpan snapshot dengan saldo untuk melihat komposisi kategori.</div>';return}
+ let sums={};
+ snap.values.forEach(v=>{
+  let w=state.wallets.find(x=>x.id===v.walletId);
+  let category=v.category||w?.category||'Lainnya';
+  sums[category]=(sums[category]||0)+Number(v.amount||0);
+ });
+ let entries=Object.entries(sums).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ if(!entries.length){el.innerHTML='<div class="empty">Belum ada nominal aset pada snapshot ini.</div>';return}
+ let angle=0,segments=[];
+ entries.forEach(([cat,val],i)=>{
+  let next=angle+(val/total*360);
+  segments.push(`${colors[i%colors.length]} ${angle}deg ${next}deg`);
+  angle=next;
+ });
+ let legend=entries.map(([cat,val],i)=>`
+  <div class="category-line">
+   <div class="category-label"><i class="category-dot" style="background:${colors[i%colors.length]}"></i><span class="category-name">${esc(cat)}</span></div>
+   <strong class="category-amount">${rupiah(val)}</strong>
+   <span class="category-percent">${(val/total*100).toFixed(1)}%</span>
+  </div>`).join('');
+ el.innerHTML=`<div class="category-overview">
+  <div class="pie-wrap"><div class="pie-chart" role="img" aria-label="Pie chart komposisi aset berdasarkan kategori" style="background:conic-gradient(${segments.join(',')})" title="Komposisi aset per kategori"></div></div>
+  <div class="category-legend">${legend}
+   <div class="category-total"><span class="muted">Total seluruh kategori</span><b>${rupiah(total)}</b></div>
+  </div>
+ </div>`;
 }
 function renderWallets(snap,total){let body=document.getElementById('walletTable');if(!snap||!snap.values.length){body.innerHTML='<tr><td colspan="5" class="empty">Belum ada data wallet pada tanggal ini.</td></tr>';return}
  body.innerHTML=snap.values.map(v=>{let w=state.wallets.find(x=>x.id===v.walletId),name=v.walletName||w?.name||'Wallet dihapus',category=v.category||w?.category||'Lainnya',amt=Number(v.amount||0),pct=total?amt/total*100:0;return `<tr><td class="wallet-name">${esc(name)}</td><td><span class="tag">${esc(category)}</span></td><td>${rupiah(amt)}</td><td>${pct.toFixed(1)}%</td><td>${w?`<button class="soft small" onclick="editWallet('${w.id}')">Edit</button> <button class="danger small" onclick="deleteWallet('${w.id}')">Hapus</button>`:'<span class="muted">Arsip</span>'}</td></tr>`}).join('');
@@ -134,8 +177,10 @@ document.getElementById('resetBtn').onclick=()=>{if(!confirm('Yakin hapus semua 
 function cloudMsg(msg){document.getElementById('cloudHelp').textContent=msg}
 function cloudStatus(msg){document.getElementById('cloudStatus').textContent=msg}
 function setupSupabase(){
- const url=document.getElementById('supabaseUrl').value.trim(),key=document.getElementById('supabaseKey').value.trim();
- if(!url||!key){cloudMsg('Masukkan URL dan anon/publishable key Supabase.');return false}
+ const embeddedReady=SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI_') && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_PUBLISHABLE_KEY.includes('ISI_');
+ const url=embeddedReady?SUPABASE_URL:document.getElementById('supabaseUrl').value.trim();
+ const key=embeddedReady?SUPABASE_PUBLISHABLE_KEY:document.getElementById('supabaseKey').value.trim();
+ if(!url||!key){cloudMsg('Konfigurasi Supabase belum diisi di file website. Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY sebelum deploy.');return false}
  try{
   if(!window.supabase?.createClient)throw Error('Library Supabase belum termuat. Periksa koneksi internet.');
   supabaseClient=window.supabase.createClient(url,key);
@@ -182,7 +227,7 @@ document.getElementById('signUpBtn').onclick=async()=>{
   const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;
   if(!email||password.length<6){cloudMsg('Masukkan email valid dan password minimal 6 karakter.');return}
   cloudMsg('Mengirim pendaftaran…');
-  const {data,error}=await supabaseClient.auth.signUp({email,password});
+  const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin}});
   if(error){cloudMsg('Pendaftaran gagal: '+error.message);return}
   cloudMsg(data.session?'Akun berhasil dibuat. Memuat data cloud…':'Akun dibuat. Periksa email untuk konfirmasi, lalu login.');
   if(data.session){cloudUser=data.user;await syncCloud()}
@@ -204,10 +249,20 @@ document.getElementById('signOutBtn').onclick=async()=>{
  catch(e){cloudMsg('Logout gagal: '+(e?.message||String(e)))}
 };
 function initCloud(){
- if(!cloudConfig)return;
- document.getElementById('supabaseUrl').value=cloudConfig.url||'';
- document.getElementById('supabaseKey').value=cloudConfig.key||'';
- setupSupabase();
+ const embeddedReady=SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI_') && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_PUBLISHABLE_KEY.includes('ISI_');
+ if(embeddedReady){
+  document.getElementById('supabaseUrl').closest('.field').style.display='none';
+  document.getElementById('supabaseKey').closest('.field').style.display='none';
+  document.getElementById('connectCloudBtn').style.display='none';
+  cloudMsg('Konfigurasi Supabase sudah tertanam di website. Silakan login untuk mengakses data dari perangkat ini.');
+  setupSupabase();
+  return;
+ }
+ if(cloudConfig){
+  document.getElementById('supabaseUrl').value=cloudConfig.url||'';
+  document.getElementById('supabaseKey').value=cloudConfig.key||'';
+  setupSupabase();
+ }
 }
 initCloud();
 
