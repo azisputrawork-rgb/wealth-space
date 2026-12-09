@@ -93,8 +93,8 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // Isi dua konstanta ini sebelum deploy agar semua perangkat otomatis memakai project Supabase yang sama.
-const SUPABASE_URL='ISI_SUPABASE_PROJECT_URL_DI_SINI';
-const SUPABASE_PUBLISHABLE_KEY='ISI_SUPABASE_PUBLISHABLE_KEY_DI_SINI';
+const SUPABASE_URL='https://eeqmcxwwkhkuvmbngkbh.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_vVai1kt669rLeTUkhkpyIQ_RXXP5AjB';
 const KEY='wealth-tracker-v1';
 const colors=['#4778ee','#22a884','#a17be8','#e4a34b','#df7184','#55a9bd','#8795a9'];
 let state=load();
@@ -272,7 +272,7 @@ function setupSupabase(){
  const embeddedReady=SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI_') && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_PUBLISHABLE_KEY.includes('ISI_');
  const url=embeddedReady?SUPABASE_URL:document.getElementById('supabaseUrl').value.trim();
  const key=embeddedReady?SUPABASE_PUBLISHABLE_KEY:document.getElementById('supabaseKey').value.trim();
- if(!url||!key){cloudMsg('Konfigurasi Supabase belum diisi di file website. Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY sebelum deploy.');return false}
+ if(!url||!key){cloudMsg('Agar semua perangkat otomatis terhubung, isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di file HTML lalu deploy ulang. Konfigurasi yang hanya disimpan di browser tidak terbawa ke perangkat baru.');return false}
  try{
   if(!window.supabase?.createClient)throw Error('Library Supabase belum termuat. Periksa koneksi internet.');
   supabaseClient=window.supabase.createClient(url,key);
@@ -284,24 +284,40 @@ function setupSupabase(){
 }
 async function syncCloud(){
  if(!supabaseClient||!cloudUser)return;
- cloudStatus('Menyinkronkan…');
- const {data,error}=await supabaseClient.from('wealth_data').select('payload').eq('user_id',cloudUser.id).maybeSingle();
- if(error){cloudStatus('Gagal sinkron');cloudMsg('Gagal mengambil data cloud: '+error.message);return}
+ cloudStatus('Memuat data terbaru dari cloud…');
+ cloudMsg('Sedang mengambil data akun Supabase. Jangan tutup halaman dulu.');
+ const {data,error}=await supabaseClient.from('wealth_data').select('payload,updated_at').eq('user_id',cloudUser.id).maybeSingle();
+ if(error){
+  cloudStatus('Gagal sinkron');
+  cloudMsg('Gagal mengambil data cloud: '+error.message);
+  return;
+ }
  if(data?.payload){
-  const hasLocal=state.wallets.length||state.snapshots.length;
-  if(hasLocal&&!confirm('Data online sudah ada. OK = gunakan data online dan ganti data lokal di browser ini. Cancel = unggah data lokal untuk menggantikan data online.')){
-   const {error:upErr}=await supabaseClient.from('wealth_data').upsert({user_id:cloudUser.id,payload:state,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-   if(upErr){cloudStatus('Gagal upload');cloudMsg('Upload data lokal gagal: '+upErr.message);return}
-   cloudMsg('Data lokal berhasil diunggah dan menggantikan data online sebelumnya.')
-  }else{
-   state=data.payload;localStorage.setItem(KEY,JSON.stringify(state));selectedDashboardDate='';render();
-   cloudMsg('Data cloud berhasil dimuat dan ditampilkan.')
+  // Cloud menjadi sumber utama saat akun yang sama login di perangkat/browser mana pun.
+  // Data lokal hanya menjadi cache/cadangan dan tidak boleh otomatis menimpa data cloud.
+  if(!Array.isArray(data.payload.wallets)||!Array.isArray(data.payload.snapshots)){
+   cloudStatus('Data cloud tidak valid');
+   cloudMsg('Data yang tersimpan di cloud tidak memiliki format yang dikenali. Data lokal tidak diubah.');
+   return;
   }
+  state=data.payload;
+  localStorage.setItem(KEY,JSON.stringify(state));
+  selectedDashboardDate='';
+  render();
+  const updated=data.updated_at?new Date(data.updated_at).toLocaleString('id-ID'):'waktu tidak tersedia';
+  cloudMsg('Data terbaru berhasil dimuat dari cloud. Pembaruan terakhir: '+updated+'.');
  }else if(state.wallets.length||state.snapshots.length){
+  // Hanya upload data lokal jika akun cloud benar-benar belum memiliki record.
   const {error:upErr}=await supabaseClient.from('wealth_data').upsert({user_id:cloudUser.id,payload:state,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-  if(upErr){cloudStatus('Gagal upload');cloudMsg('Upload data lokal gagal: '+upErr.message);return}
-  cloudMsg('Belum ada data cloud. Data lokal perangkat ini berhasil diunggah sebagai data awal.')
- }else{cloudMsg('Akun online aktif. Belum ada data tersimpan.')}
+  if(upErr){
+   cloudStatus('Gagal upload');
+   cloudMsg('Belum ada data cloud dan upload data lokal gagal: '+upErr.message);
+   return;
+  }
+  cloudMsg('Belum ada data di cloud. Data lokal perangkat ini berhasil disimpan sebagai data awal.');
+ }else{
+  cloudMsg('Akun online aktif, tetapi belum ada data tersimpan di cloud.');
+ }
  cloudStatus('Online · '+(cloudUser.email||'Akun aktif'));
 }
 async function saveCloud(){
