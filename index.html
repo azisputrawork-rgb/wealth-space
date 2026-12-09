@@ -54,6 +54,14 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 
 @media(max-width:600px){.category-overview{grid-template-columns:1fr;gap:10px}.pie-chart{width:170px;height:170px}.category-line{grid-template-columns:minmax(75px,1fr) auto auto;gap:7px}.category-amount{font-size:11px}}
 
+
+/* Public mode: hide edit UI. Supabase RLS is the actual security boundary. */
+body.public-view #addWalletBtn,body.public-view #addCategoryBtn,
+body.public-view #snapshotForm,body.public-view #categories,
+body.public-view #walletSortSelect,body.public-view #manageDataPanel{display:none!important}
+body.public-view #wallets td:last-child,body.public-view #wallets th:last-child{display:none}
+body.public-view #cloudPanel #signInBtn{display:inline-block}
+body.public-view #cloudPanel #signOutBtn{display:none}
 </style>
 </head>
 <body>
@@ -79,15 +87,15 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 <section class="panel" id="history"><div class="panel-head"><h2>Riwayat snapshot</h2><select id="historySelect" class="history-select"><option value="">Pilih tanggal</option></select></div><div id="historyDetails" class="empty">Belum ada riwayat pencatatan.</div></section>
 <section class="panel" id="categories"><div class="panel-head"><h2>Kelola kategori</h2><button class="soft small" id="addCategoryBtn">+ Tambah kategori</button></div><div id="categoryList" class="wallet-inputs"><div class="empty">Belum ada kategori.</div></div><p class="muted" style="font-size:11px;margin-bottom:0">Kategori dapat diubah kapan saja. Perubahan nama kategori akan diterapkan ke semua wallet yang menggunakannya.</p></section>
 <section class="panel" id="cloudPanel"><div class="panel-head"><h2>Penyimpanan online</h2><span class="tag" id="cloudStatus">Belum terhubung</span></div>
-<div class="muted" style="font-size:12px;margin-bottom:12px">Hubungkan project Supabase agar data dapat disinkronkan ke cloud dan diakses dari perangkat lain.</div>
+<div class="muted" style="font-size:12px;margin-bottom:12px">Data dashboard dibaca publik dari Supabase. Login hanya untuk editor yang emailnya sudah terdaftar.</div>
 <div class="field"><label for="supabaseUrl">Supabase Project URL</label><input id="supabaseUrl" placeholder="https://xxxx.supabase.co"></div>
 <div class="field" style="margin-top:9px"><label for="supabaseKey">Supabase anon / publishable key</label><input id="supabaseKey" type="password" placeholder="sb_publishable_... atau anon key"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="soft small" id="connectCloudBtn">Simpan konfigurasi</button></div>
-<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div class="field"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" placeholder="email@example.com"></div><div class="field" style="margin-top:9px"><label for="cloudPassword">Password</label><input id="cloudPassword" type="password" placeholder="Minimal 6 karakter"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="primary small" id="signUpBtn">Daftar akun</button><button class="soft small" id="signInBtn">Login & sinkronkan</button><button class="danger small" id="signOutBtn">Logout</button></div><p id="cloudHelp" class="muted" style="font-size:11px;margin:10px 0 0">Belum terhubung. Buat project Supabase dan jalankan SQL setup yang disertakan.</p></div></section>
-<section class="panel"><div class="panel-head"><h2>Kelola data</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft small" id="exportBtn">Ekspor JSON</button><button class="soft small" id="importBtn">Impor JSON</button><button class="danger small" id="resetBtn">Hapus semua data</button><input type="file" id="importFile" accept=".json,application/json" hidden></div><p class="muted" style="font-size:11px;margin-bottom:0">Data tersimpan di browser sebagai cadangan lokal. Setelah Supabase terhubung dan login, perubahan juga disinkronkan ke cloud. Ekspor JSON secara berkala sebagai backup.</p></section>
+<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><div class="field"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" placeholder="email@example.com"></div><div class="field" style="margin-top:9px"><label for="cloudPassword">Password</label><input id="cloudPassword" type="password" placeholder="Minimal 6 karakter"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="soft small" id="signInBtn">Login sebagai editor</button><button class="danger small" id="signOutBtn">Logout</button></div><p id="cloudHelp" class="muted" style="font-size:11px;margin:10px 0 0">Pengunjung dapat melihat data tanpa login. Editor harus login menggunakan email yang telah diizinkan.</p></div></section>
+<section class="panel" id="manageDataPanel"><div class="panel-head"><h2>Kelola data</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft small" id="exportBtn">Ekspor JSON</button><button class="soft small" id="importBtn">Impor JSON</button><button class="danger small" id="resetBtn">Hapus semua data</button><input type="file" id="importFile" accept=".json,application/json" hidden></div><p class="muted" style="font-size:11px;margin-bottom:0">Data tersimpan di browser sebagai cadangan lokal. Setelah Supabase terhubung dan login, perubahan juga disinkronkan ke cloud. Ekspor JSON secara berkala sebagai backup.</p></section>
 </div>
 </div>
-<div class="footer">Wealth Tracker · Penyimpanan lokal + opsi sinkronisasi cloud</div>
+<div class="footer">Wealth Tracker · Data publik tersinkronisasi · Edit terbatas untuk email terdaftar</div>
 </main></div><div class="toast" id="toast"></div>
 <!-- Supabase JavaScript client (v2) must load before the app script below. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -97,13 +105,15 @@ const SUPABASE_URL='https://eeqmcxwwkhkuvmbngkbh.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_vVai1kt669rLeTUkhkpyIQ_RXXP5AjB';
 const KEY='wealth-tracker-v1';
 const colors=['#4778ee','#22a884','#a17be8','#e4a34b','#df7184','#55a9bd','#8795a9'];
-let state=load();
+let state={wallets:[],snapshots:[],categories:['Bank','Cash','Investasi','Lainnya']};
 let selectedDashboardDate='';
 let supabaseClient=null;
 let cloudUser=null;
+let canEdit=false;
+let realtimeChannel=null;
 let cloudConfig=JSON.parse(localStorage.getItem('wealth-tracker-supabase-config')||'null');
 function load(){try{let d=JSON.parse(localStorage.getItem(KEY))||{};d.wallets=d.wallets||[];d.snapshots=d.snapshots||[];d.categories=d.categories||['Bank','Cash','Investasi','Lainnya'];d.wallets.forEach(w=>{if(w.category&&!d.categories.includes(w.category))d.categories.push(w.category)});return d}catch(e){return{wallets:[],snapshots:[],categories:['Bank','Cash','Investasi','Lainnya']}}}
-function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function save(){if(!canEdit){toast('Hanya editor terdaftar yang dapat mengubah data.');return}localStorage.setItem(KEY,JSON.stringify(state));render()}
 const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 const fmtDate=s=>new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
 const latest=()=>[...state.snapshots].sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -163,7 +173,7 @@ function renderWallets(snap,total){
   let name=v.walletName||w?.name||'Wallet dihapus',category=v.category||w?.category||'Lainnya',amt=Number(v.amount||0),pct=total?amt/total*100:0;
   let rowAttrs=w?`draggable="true" class="wallet-draggable" data-wallet-row="${w.id}"`:'';
   let nameCell=w?`<span class="wallet-drag-handle" title="Drag untuk memindahkan wallet" aria-label="Drag untuk memindahkan wallet">⠿</span><span class="wallet-name">${esc(name)}</span>`:`<span class="wallet-name">${esc(name)}</span>`;
-  let controls=w?`<button class="soft small" onclick="editWallet('${w.id}')">Edit</button> <button class="danger small" onclick="deleteWallet('${w.id}')">Hapus</button>`:'<span class="muted">Arsip</span>';
+  let controls=(w&&canEdit)?`<button class="soft small" onclick="editWallet('${w.id}')">Edit</button> <button class="danger small" onclick="deleteWallet('${w.id}')">Hapus</button>` :(w?'':'<span class="muted">Arsip</span>');
   return `<tr ${rowAttrs}><td>${nameCell}</td><td><span class="tag">${esc(category)}</span></td><td>${rupiah(amt)}</td><td>${pct.toFixed(1)}%</td><td style="white-space:nowrap">${controls}</td></tr>`;
  }).join('');
  attachWalletDragEvents(body);
@@ -207,11 +217,11 @@ function attachWalletDragEvents(body){
   });
  });
 }
-function renderInputs(snap){let el=document.getElementById('snapshotInputs');if(!state.wallets.length){el.innerHTML='<div class="empty">Tambahkan wallet untuk mulai mencatat.</div>';return}
+function renderInputs(snap){let el=document.getElementById('snapshotInputs');if(!canEdit){el.innerHTML='<div class="empty">Login dengan email terdaftar untuk mengubah data.</div>';return}if(!state.wallets.length){el.innerHTML='<div class="empty">Tambahkan wallet untuk mulai mencatat.</div>';return}
  el.innerHTML=state.wallets.map(w=>{let val=snap?.values.find(x=>x.walletId===w.id)?.amount??'';return `<div class="wallet-input"><label>${esc(w.name)} <span class="muted">· ${esc(w.category)}</span></label><input type="number" min="0" step="1" data-wallet="${w.id}" placeholder="0" value="${val}"></div>`}).join('');
 }
 function renderHistory(){let sel=document.getElementById('historySelect'),old=sel.value;let snaps=sorted().reverse();sel.innerHTML='<option value="">Pilih tanggal</option>'+snaps.map(s=>`<option value="${s.date}">${fmtDate(s.date)}</option>`).join('');if(snaps.some(s=>s.date===old))sel.value=old;else if(snaps.length)sel.value=snaps[0].date;showHistory(sel.value)}
-function showHistory(date){let el=document.getElementById('historyDetails'),s=state.snapshots.find(x=>x.date===date);if(!s){el.innerHTML='Belum ada riwayat pencatatan.';el.className='empty';return}el.className='';let total=s.values.reduce((a,v)=>a+Number(v.amount||0),0);let activeValues=state.wallets.map(w=>s.values.find(v=>v.walletId===w.id)).filter(Boolean);let archivedValues=s.values.filter(v=>!state.wallets.some(w=>w.id===v.walletId));let orderedValues=[...activeValues,...archivedValues];el.innerHTML=`<div style="font-size:22px;font-weight:750;margin-bottom:4px">${rupiah(total)}</div><div class="muted" style="font-size:12px;margin-bottom:12px">${fmtDate(s.date)} ${s.note?'· '+esc(s.note):''}</div>`+orderedValues.map(v=>{let w=state.wallets.find(x=>x.id===v.walletId);return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);gap:12px"><span>${esc(v.walletName||w?.name||'Wallet dihapus')}</span><b>${rupiah(v.amount)}</b></div>`}).join('')+`<button class="danger small" style="margin-top:12px" onclick="deleteSnapshot('${s.date}')">Hapus snapshot ini</button>`}
+function showHistory(date){let el=document.getElementById('historyDetails'),s=state.snapshots.find(x=>x.date===date);if(!s){el.innerHTML='Belum ada riwayat pencatatan.';el.className='empty';return}el.className='';let total=s.values.reduce((a,v)=>a+Number(v.amount||0),0);let activeValues=state.wallets.map(w=>s.values.find(v=>v.walletId===w.id)).filter(Boolean);let archivedValues=s.values.filter(v=>!state.wallets.some(w=>w.id===v.walletId));let orderedValues=[...activeValues,...archivedValues];el.innerHTML=`<div style="font-size:22px;font-weight:750;margin-bottom:4px">${rupiah(total)}</div><div class="muted" style="font-size:12px;margin-bottom:12px">${fmtDate(s.date)} ${s.note?'· '+esc(s.note):''}</div>`+orderedValues.map(v=>{let w=state.wallets.find(x=>x.id===v.walletId);return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);gap:12px"><span>${esc(v.walletName||w?.name||'Wallet dihapus')}</span><b>${rupiah(v.amount)}</b></div>`}).join('')+(canEdit?`<button class="danger small" style="margin-top:12px" onclick="deleteSnapshot('${s.date}')">Hapus snapshot ini</button>`:'')}
 function renderChart(){let el=document.getElementById('growthChart'),arr=sorted();if(arr.length<2){el.innerHTML='<div class="empty">Tambahkan minimal dua snapshot untuk melihat grafik perkembangan.</div>';return}
  let vals=arr.map(s=>s.values.reduce((a,v)=>a+Number(v.amount||0),0)),max=Math.max(...vals,1),min=Math.min(...vals,0),w=600,h=190,pad=28,range=max-min||1;let pts=vals.map((v,i)=>[pad+i*(w-pad*2)/(vals.length-1),h-pad-(v-min)/range*(h-pad*2)]);let line=pts.map(p=>p.join(',')).join(' '),area=`${pad},${h-pad} ${line} ${w-pad},${h-pad}`;
  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Grafik perkembangan aset"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#e8ecf3"/><polygon points="${area}" fill="#315efb" opacity=".08"/><polyline points="${line}" fill="none" stroke="#315efb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#315efb"><title>${fmtDate(arr[i].date)}: ${rupiah(vals[i])}</title></circle>`).join('')}${arr.map((s,i)=>i===0||i===arr.length-1||arr.length<7?`<text x="${pts[i][0]}" y="${h-5}" text-anchor="middle">${new Date(s.date+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</text>`:'').join('')}</svg>`;
@@ -219,11 +229,11 @@ function renderChart(){let el=document.getElementById('growthChart'),arr=sorted(
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderCategories(){let el=document.getElementById('categoryList');if(!el)return;el.innerHTML=state.categories.map((c,i)=>`<div class="wallet-input"><label>${esc(c)} <span class="muted">· ${state.wallets.filter(w=>w.category===c).length} wallet</span></label><div style="display:flex;gap:6px;justify-content:flex-end"><button class="soft small" onclick="renameCategory(${i})">Ubah nama</button><button class="danger small" onclick="deleteCategory(${i})">Hapus</button></div></div>`).join('')||'<div class="empty">Belum ada kategori.</div>'}
 function chooseCategory(current){let list=state.categories;let promptText='Pilih kategori dengan mengetik salah satu nama berikut:\n'+list.map((x,i)=>(i+1)+'. '+x).join('\n');let answer=prompt(promptText,current||list[0]||'');if(answer===null)return null;answer=answer.trim();return list.find(x=>x.toLowerCase()===answer.toLowerCase())||null}
-document.getElementById('addWalletBtn').onclick=()=>{let name=prompt('Nama wallet (contoh: BCA, Cash, Saham):');if(!name||!name.trim())return;if(!state.categories.length){alert('Tambahkan kategori terlebih dahulu.');return}let category=chooseCategory(state.categories[0]);if(!category){alert('Kategori tidak ditemukan. Pilih kategori yang tersedia.');return}state.wallets.push({id:crypto.randomUUID(),name:name.trim(),category});save();toast('Wallet berhasil ditambahkan')};
-document.getElementById('addCategoryBtn').onclick=()=>{let name=prompt('Nama kategori baru:');if(!name||!name.trim())return;if(state.categories.some(c=>c.toLowerCase()===name.trim().toLowerCase())){alert('Kategori sudah ada.');return}state.categories.push(name.trim());save();toast('Kategori ditambahkan')};
-window.renameCategory=i=>{let old=state.categories[i];if(old===undefined)return;let name=prompt('Ubah nama kategori:',old);if(!name||!name.trim())return;if(state.categories.some((c,j)=>j!==i&&c.toLowerCase()===name.trim().toLowerCase())){alert('Nama kategori sudah digunakan.');return}state.categories[i]=name.trim();state.wallets.forEach(w=>{if(w.category===old)w.category=name.trim()});save();toast('Kategori berhasil diubah')};
-window.deleteCategory=i=>{let cat=state.categories[i];if(cat===undefined)return;let used=state.wallets.filter(w=>w.category===cat);if(used.length){alert('Kategori ini masih digunakan oleh '+used.length+' wallet. Pindahkan wallet ke kategori lain terlebih dahulu melalui tombol Edit pada daftar wallet.');return}if(!confirm('Hapus kategori '+cat+'?'))return;state.categories.splice(i,1);save();toast('Kategori dihapus')};
-window.editWallet=id=>{
+document.getElementById('addWalletBtn').onclick=()=>{if(!canEdit)return;let name=prompt('Nama wallet (contoh: BCA, Cash, Saham):');if(!name||!name.trim())return;if(!state.categories.length){alert('Tambahkan kategori terlebih dahulu.');return}let category=chooseCategory(state.categories[0]);if(!category){alert('Kategori tidak ditemukan. Pilih kategori yang tersedia.');return}state.wallets.push({id:crypto.randomUUID(),name:name.trim(),category});save();toast('Wallet berhasil ditambahkan')};
+document.getElementById('addCategoryBtn').onclick=()=>{if(!canEdit)return;let name=prompt('Nama kategori baru:');if(!name||!name.trim())return;if(state.categories.some(c=>c.toLowerCase()===name.trim().toLowerCase())){alert('Kategori sudah ada.');return}state.categories.push(name.trim());save();toast('Kategori ditambahkan')};
+window.renameCategory=i=>{if(!canEdit)return;let old=state.categories[i];if(old===undefined)return;let name=prompt('Ubah nama kategori:',old);if(!name||!name.trim())return;if(state.categories.some((c,j)=>j!==i&&c.toLowerCase()===name.trim().toLowerCase())){alert('Nama kategori sudah digunakan.');return}state.categories[i]=name.trim();state.wallets.forEach(w=>{if(w.category===old)w.category=name.trim()});save();toast('Kategori berhasil diubah')};
+window.deleteCategory=i=>{if(!canEdit)return;let cat=state.categories[i];if(cat===undefined)return;let used=state.wallets.filter(w=>w.category===cat);if(used.length){alert('Kategori ini masih digunakan oleh '+used.length+' wallet. Pindahkan wallet ke kategori lain terlebih dahulu melalui tombol Edit pada daftar wallet.');return}if(!confirm('Hapus kategori '+cat+'?'))return;state.categories.splice(i,1);save();toast('Kategori dihapus')};
+window.editWallet=id=>{if(!canEdit)return;
  let w=state.wallets.find(x=>x.id===id);
  if(!w)return;
  let name=prompt('Ubah nama wallet:',w.name);
@@ -248,129 +258,123 @@ window.editWallet=id=>{
  save();
  toast('Nama dan kategori wallet berhasil diperbarui di seluruh riwayat');
 };
-document.getElementById('walletSortSelect').onchange=e=>{
+document.getElementById('walletSortSelect').onchange=e=>{if(!canEdit)return;
  let mode=e.target.value;
  if(mode==='az')state.wallets.sort((a,b)=>a.name.localeCompare(b.name,'id',{sensitivity:'base'}));
  else if(mode==='za')state.wallets.sort((a,b)=>b.name.localeCompare(a.name,'id',{sensitivity:'base'}));
  save();
 };
-window.deleteWallet=id=>{let w=state.wallets.find(x=>x.id===id);if(!w||!confirm('Hapus wallet '+w.name+'? Wallet akan dihapus dari daftar aktif, tetapi catatan snapshot terdahulu tetap dipertahankan.'))return;state.wallets=state.wallets.filter(x=>x.id!==id);save();toast('Wallet dihapus dari daftar aktif; riwayat tetap aman')};
-window.deleteSnapshot=date=>{if(!confirm('Hapus snapshot '+fmtDate(date)+'?'))return;state.snapshots=state.snapshots.filter(s=>s.date!==date);save();toast('Snapshot dihapus')};
-document.getElementById('snapshotForm').onsubmit=e=>{e.preventDefault();let date=document.getElementById('snapshotDateInput').value;if(!date)return;let values=[...document.querySelectorAll('[data-wallet]')].map(i=>{let w=state.wallets.find(x=>x.id===i.dataset.wallet);return {walletId:i.dataset.wallet,walletName:w?.name||'Wallet',category:w?.category||'Lainnya',amount:Math.max(0,Number(i.value)||0)}});let note=document.getElementById('snapshotNote').value.trim();let snap={date,values,note};let idx=state.snapshots.findIndex(s=>s.date===date);if(idx>=0)state.snapshots[idx]=snap;else state.snapshots.push(snap);selectedDashboardDate=date;save();toast('Snapshot berhasil disimpan')};
+window.deleteWallet=id=>{if(!canEdit)return;let w=state.wallets.find(x=>x.id===id);if(!w||!confirm('Hapus wallet '+w.name+'? Wallet akan dihapus dari daftar aktif, tetapi catatan snapshot terdahulu tetap dipertahankan.'))return;state.wallets=state.wallets.filter(x=>x.id!==id);save();toast('Wallet dihapus dari daftar aktif; riwayat tetap aman')};
+window.deleteSnapshot=date=>{if(!canEdit)return;if(!confirm('Hapus snapshot '+fmtDate(date)+'?'))return;state.snapshots=state.snapshots.filter(s=>s.date!==date);save();toast('Snapshot dihapus')};
+document.getElementById('snapshotForm').onsubmit=e=>{e.preventDefault();if(!canEdit)return;let date=document.getElementById('snapshotDateInput').value;if(!date)return;let values=[...document.querySelectorAll('[data-wallet]')].map(i=>{let w=state.wallets.find(x=>x.id===i.dataset.wallet);return {walletId:i.dataset.wallet,walletName:w?.name||'Wallet',category:w?.category||'Lainnya',amount:Math.max(0,Number(i.value)||0)}});let note=document.getElementById('snapshotNote').value.trim();let snap={date,values,note};let idx=state.snapshots.findIndex(s=>s.date===date);if(idx>=0)state.snapshots[idx]=snap;else state.snapshots.push(snap);selectedDashboardDate=date;save();toast('Snapshot berhasil disimpan')};
 document.getElementById('snapshotDateInput').value=new Date().toISOString().slice(0,10);
 document.getElementById('historySelect').onchange=e=>showHistory(e.target.value);
 document.getElementById('dashboardDateSelect').onchange=e=>{selectedDashboardDate=e.target.value;render()};
 document.getElementById('snapshotDateInput').onchange=e=>renderInputs(state.snapshots.find(x=>x.date===e.target.value)||null);
 document.getElementById('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wealth-tracker-backup.json';a.click();URL.revokeObjectURL(a.href)};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
-document.getElementById('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.wallets)||!Array.isArray(d.snapshots))throw Error();if(!confirm('Impor akan mengganti seluruh data saat ini. Lanjutkan?'))return;state=d;save();toast('Data berhasil diimpor')}catch{alert('File JSON tidak valid.')}e.target.value=''};
-document.getElementById('resetBtn').onclick=()=>{if(!confirm('Yakin hapus semua wallet dan snapshot? Tindakan ini tidak bisa dibatalkan.'))return;state={wallets:[],snapshots:[]};save();toast('Semua data dihapus')};
+document.getElementById('importFile').onchange=async e=>{if(!canEdit)return;let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.wallets)||!Array.isArray(d.snapshots))throw Error();if(!confirm('Impor akan mengganti seluruh data saat ini. Lanjutkan?'))return;state=d;save();toast('Data berhasil diimpor')}catch{alert('File JSON tidak valid.')}e.target.value=''};
+document.getElementById('resetBtn').onclick=()=>{if(!canEdit)return;if(!confirm('Yakin hapus semua wallet dan snapshot? Tindakan ini tidak bisa dibatalkan.'))return;state={wallets:[],snapshots:[]};save();toast('Semua data dihapus')};
 
 function cloudMsg(msg){document.getElementById('cloudHelp').textContent=msg}
 function cloudStatus(msg){document.getElementById('cloudStatus').textContent=msg}
+function setAccessMode(editor){
+ canEdit=!!editor;
+ document.body.classList.toggle('public-view',!canEdit);
+ document.getElementById('signInBtn').style.display=canEdit?'none':'inline-block';
+ document.getElementById('signOutBtn').style.display=canEdit?'inline-block':'none';
+ document.getElementById('cloudEmail').closest('.field').style.display=canEdit?'none':'grid';
+ document.getElementById('cloudPassword').closest('.field').style.display=canEdit?'none':'grid';
+ render();
+}
 function setupSupabase(){
- const embeddedReady=SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI_') && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_PUBLISHABLE_KEY.includes('ISI_');
- const url=embeddedReady?SUPABASE_URL:document.getElementById('supabaseUrl').value.trim();
- const key=embeddedReady?SUPABASE_PUBLISHABLE_KEY:document.getElementById('supabaseKey').value.trim();
- if(!url||!key){cloudMsg('Agar semua perangkat otomatis terhubung, isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di file HTML lalu deploy ulang. Konfigurasi yang hanya disimpan di browser tidak terbawa ke perangkat baru.');return false}
  try{
   if(!window.supabase?.createClient)throw Error('Library Supabase belum termuat. Periksa koneksi internet.');
-  supabaseClient=window.supabase.createClient(url,key);
-  cloudConfig={url,key};localStorage.setItem('wealth-tracker-supabase-config',JSON.stringify(cloudConfig));
-  cloudStatus('Siap dihubungkan');cloudMsg('Konfigurasi tersimpan. Login untuk memuat atau menyimpan data online.');
-  supabaseClient.auth.getSession().then(({data})=>{if(data?.session){cloudUser=data.session.user;syncCloud()}});
+  if(!supabaseClient)supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
   return true;
  }catch(e){cloudMsg(e.message);return false}
 }
-async function syncCloud(){
- if(!supabaseClient||!cloudUser)return;
- cloudStatus('Memuat data terbaru dari cloud…');
- cloudMsg('Sedang mengambil data akun Supabase. Jangan tutup halaman dulu.');
- const {data,error}=await supabaseClient.from('wealth_data').select('payload,updated_at').eq('user_id',cloudUser.id).maybeSingle();
- if(error){
-  cloudStatus('Gagal sinkron');
-  cloudMsg('Gagal mengambil data cloud: '+error.message);
-  return;
- }
+async function loadSharedData(){
+ if(!supabaseClient)return;
+ cloudStatus('Memuat data publik…');
+ const {data,error}=await supabaseClient.from('shared_wealth_data').select('payload,updated_at').eq('id',true).maybeSingle();
+ if(error){cloudStatus('Gagal memuat');cloudMsg('Gagal mengambil data publik: '+error.message);return}
  if(data?.payload){
-  // Cloud menjadi sumber utama saat akun yang sama login di perangkat/browser mana pun.
-  // Data lokal hanya menjadi cache/cadangan dan tidak boleh otomatis menimpa data cloud.
   if(!Array.isArray(data.payload.wallets)||!Array.isArray(data.payload.snapshots)){
-   cloudStatus('Data cloud tidak valid');
-   cloudMsg('Data yang tersimpan di cloud tidak memiliki format yang dikenali. Data lokal tidak diubah.');
-   return;
+   cloudStatus('Data cloud tidak valid');cloudMsg('Format data cloud tidak dikenali.');return;
   }
-  state=data.payload;
-  localStorage.setItem(KEY,JSON.stringify(state));
-  selectedDashboardDate='';
-  render();
-  const updated=data.updated_at?new Date(data.updated_at).toLocaleString('id-ID'):'waktu tidak tersedia';
-  cloudMsg('Data terbaru berhasil dimuat dari cloud. Pembaruan terakhir: '+updated+'.');
- }else if(state.wallets.length||state.snapshots.length){
-  // Hanya upload data lokal jika akun cloud benar-benar belum memiliki record.
-  const {error:upErr}=await supabaseClient.from('wealth_data').upsert({user_id:cloudUser.id,payload:state,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-  if(upErr){
-   cloudStatus('Gagal upload');
-   cloudMsg('Belum ada data cloud dan upload data lokal gagal: '+upErr.message);
-   return;
-  }
-  cloudMsg('Belum ada data di cloud. Data lokal perangkat ini berhasil disimpan sebagai data awal.');
+  state=data.payload;localStorage.setItem(KEY,JSON.stringify(state));selectedDashboardDate='';render();
+  const when=data.updated_at?new Date(data.updated_at).toLocaleString('id-ID'):'waktu tidak tersedia';
+  cloudStatus('Publik · Data terbaru');cloudMsg('Menampilkan data bersama. Pembaruan terakhir: '+when+'.');
  }else{
-  cloudMsg('Akun online aktif, tetapi belum ada data tersimpan di cloud.');
+  state={wallets:[],snapshots:[],categories:['Bank','Cash','Investasi','Lainnya']};
+  localStorage.setItem(KEY,JSON.stringify(state));render();
+  cloudStatus('Publik · Belum ada data');cloudMsg('Belum ada data. Editor terdaftar dapat login untuk mulai mengisi.');
  }
- cloudStatus('Online · '+(cloudUser.email||'Akun aktif'));
+}
+async function refreshEditorPermission(){
+ if(!supabaseClient||!cloudUser){setAccessMode(false);return false}
+ const {data,error}=await supabaseClient.rpc('is_wealth_editor');
+ if(error){setAccessMode(false);cloudMsg('Gagal memverifikasi hak editor: '+error.message);return false}
+ const allowed=data===true;setAccessMode(allowed);
+ if(!allowed)cloudMsg('Email ini belum terdaftar sebagai editor. Akses hanya untuk melihat data.');
+ return allowed;
 }
 async function saveCloud(){
- if(!supabaseClient||!cloudUser)return;
- const {error}=await supabaseClient.from('wealth_data').upsert({user_id:cloudUser.id,payload:state,updated_at:new Date().toISOString()},{onConflict:'user_id'});
- if(error){cloudStatus('Gagal sinkron');cloudMsg('Data lokal tersimpan, tetapi sinkronisasi cloud gagal: '+error.message)}
- else{cloudStatus('Tersinkron');cloudMsg('Perubahan berhasil disimpan ke cloud.')}
+ if(!supabaseClient||!canEdit)return;
+ cloudStatus('Menyimpan perubahan…');
+ const {error}=await supabaseClient.from('shared_wealth_data').upsert({id:true,payload:state},{onConflict:'id'});
+ if(error){cloudStatus('Gagal menyimpan');cloudMsg('Perubahan belum tersimpan ke cloud: '+error.message);return}
+ cloudStatus('Tersinkron · Editor');
+ cloudMsg('Perubahan berhasil dipublikasikan untuk semua pengunjung.');
 }
 const localSave=save;
-save=function(){localSave();if(cloudUser)saveCloud()};
-document.getElementById('connectCloudBtn').onclick=()=>{if(setupSupabase())toast('Konfigurasi Supabase tersimpan')};
-document.getElementById('signUpBtn').onclick=async()=>{
- try{
-  if(!supabaseClient&&!setupSupabase())return;
-  const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;
-  if(!email||password.length<6){cloudMsg('Masukkan email valid dan password minimal 6 karakter.');return}
-  cloudMsg('Mengirim pendaftaran…');
-  const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin}});
-  if(error){cloudMsg('Pendaftaran gagal: '+error.message);return}
-  cloudMsg(data.session?'Akun berhasil dibuat. Memuat data cloud…':'Akun dibuat. Periksa email untuk konfirmasi, lalu login.');
-  if(data.session){cloudUser=data.user;await syncCloud()}
- }catch(e){cloudMsg('Pendaftaran gagal: '+(e?.message||String(e)))}
+save=function(){
+ if(!canEdit){toast('Hanya editor terdaftar yang dapat mengubah data.');return}
+ localSave();saveCloud();
 };
+document.getElementById('connectCloudBtn').style.display='none';
+document.getElementById('signUpBtn')?.remove();
 document.getElementById('signInBtn').onclick=async()=>{
  try{
   if(!supabaseClient&&!setupSupabase())return;
   const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;
-  if(!email||!password){cloudMsg('Masukkan email dan password terlebih dahulu.');return}
-  cloudMsg('Menghubungkan akun…');
+  if(!email||!password){cloudMsg('Masukkan email dan password editor.');return}
+  cloudMsg('Memverifikasi akun…');
   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
   if(error){cloudMsg('Login gagal: '+error.message);return}
-  cloudUser=data.user;await syncCloud();
+  cloudUser=data.user;
+  const allowed=await refreshEditorPermission();
+  await loadSharedData();
+  if(allowed)cloudMsg('Login berhasil. Data bersama berhasil dimuat; mode edit aktif.');
+  else{await supabaseClient.auth.signOut();cloudUser=null;setAccessMode(false)}
  }catch(e){cloudMsg('Login gagal: '+(e?.message||String(e)))}
 };
 document.getElementById('signOutBtn').onclick=async()=>{
- try{if(supabaseClient)await supabaseClient.auth.signOut();cloudUser=null;cloudStatus('Logout');cloudMsg('Logout berhasil. Data lokal tetap ada di browser ini.')}
+ try{if(supabaseClient)await supabaseClient.auth.signOut();cloudUser=null;setAccessMode(false);cloudStatus('Mode publik');cloudMsg('Logout berhasil. Dashboard tetap dapat dilihat tanpa login.')}
  catch(e){cloudMsg('Logout gagal: '+(e?.message||String(e)))}
 };
 function initCloud(){
- const embeddedReady=SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('ISI_') && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_PUBLISHABLE_KEY.includes('ISI_');
- if(embeddedReady){
-  document.getElementById('supabaseUrl').closest('.field').style.display='none';
-  document.getElementById('supabaseKey').closest('.field').style.display='none';
-  document.getElementById('connectCloudBtn').style.display='none';
-  cloudMsg('Konfigurasi Supabase sudah tertanam di website. Silakan login untuk mengakses data dari perangkat ini.');
-  setupSupabase();
-  return;
- }
- if(cloudConfig){
-  document.getElementById('supabaseUrl').value=cloudConfig.url||'';
-  document.getElementById('supabaseKey').value=cloudConfig.key||'';
-  setupSupabase();
- }
+ setAccessMode(false);
+ if(!setupSupabase()){cloudStatus('Offline');return}
+ supabaseClient.auth.onAuthStateChange(async(_event,session)=>{
+  cloudUser=session?.user||null;
+  if(cloudUser){
+   const allowed=await refreshEditorPermission();
+   await loadSharedData();
+   if(!allowed)cloudMsg('Email tidak terdaftar sebagai editor. Hak akses hanya melihat.');
+  }else setAccessMode(false);
+ });
+ loadSharedData();
+ realtimeChannel=supabaseClient.channel('wealth-public-live')
+  .on('postgres_changes',{event:'*',schema:'public',table:'shared_wealth_data'},payload=>{
+   if(payload.new?.payload){
+    state=payload.new.payload;localStorage.setItem(KEY,JSON.stringify(state));selectedDashboardDate='';render();
+    const when=payload.new.updated_at?new Date(payload.new.updated_at).toLocaleString('id-ID'):'baru saja';
+    cloudStatus(canEdit?'Editor aktif · Tersinkron':'Publik · Data terbaru');
+    cloudMsg('Data diperbarui dari editor terdaftar. Pembaruan terakhir: '+when+'.');
+   }
+  }).subscribe();
 }
 initCloud();
 
