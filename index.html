@@ -63,7 +63,7 @@ p.muted[style*="font-size:11px"]{line-height:1.65;color:#7f8e84!important}
 <div>
 <section class="panel" id="dashboard"><div class="panel-head"><h2>Komposisi aset per kategori</h2><span class="muted" id="snapshotDate">Belum ada data</span></div><div id="allocation"><div class="empty">Simpan snapshot pertama untuk melihat alokasi aset.</div></div></section>
 <section class="panel"><div class="panel-head"><h2>Perkembangan total aset</h2><span class="tag">Berdasarkan snapshot</span></div><div class="chart" id="growthChart"><div class="empty">Grafik akan muncul setelah ada snapshot.</div></div></section>
-<section class="panel" id="wallets"><div class="panel-head"><h2>Daftar wallet</h2><button class="soft small" id="addWalletBtn">+ Tambah wallet</button></div><div style="overflow-x:auto"><table><thead><tr><th>Wallet</th><th>Kategori</th><th>Saldo terakhir</th><th>Persentase</th><th></th></tr></thead><tbody id="walletTable"><tr><td colspan="5" class="empty">Belum ada wallet. Tambahkan wallet terlebih dahulu.</td></tr></tbody></table></div></section>
+<section class="panel" id="wallets"><div class="panel-head"><h2>Daftar wallet</h2><button class="soft small" id="addWalletBtn">+ Tambah wallet</button></div><div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:-7px 0 14px"><label for="walletSortSelect" class="muted" style="font-size:12px">Urutkan wallet:</label><select id="walletSortSelect" style="width:auto;min-width:180px;padding:8px 10px"><option value="manual">Urutan manual</option><option value="az">Nama A–Z</option><option value="za">Nama Z–A</option></select><span class="muted" style="font-size:11px">Gunakan tombol ↑ ↓ pada setiap wallet untuk mengatur posisi.</span></div><div style="overflow-x:auto"><table><thead><tr><th>Wallet</th><th>Kategori</th><th>Saldo terakhir</th><th>Persentase</th><th></th></tr></thead><tbody id="walletTable"><tr><td colspan="5" class="empty">Belum ada wallet. Tambahkan wallet terlebih dahulu.</td></tr></tbody></table></div></section>
 </div>
 <div>
 <section class="panel"><div class="panel-head"><h2>Input snapshot</h2><span class="tag">Satu nominal per wallet</span></div><form id="snapshotForm"><div class="field"><label for="snapshotDateInput">Tanggal pencatatan</label><input type="date" id="snapshotDateInput" required></div><div id="snapshotInputs" class="wallet-inputs"><div class="empty">Tambahkan wallet untuk mulai mencatat.</div></div><div class="field"><label for="snapshotNote">Catatan (opsional)</label><input id="snapshotNote" placeholder="Contoh: update saldo akhir bulan"></div><button class="primary" type="submit">Simpan snapshot</button></form><p class="muted" style="font-size:11px;margin:12px 0 0">Masukkan satu nominal total nilai aset untuk setiap wallet/aplikasi. Setiap tanggal disimpan sebagai snapshot historis; jika tanggal yang sama disimpan ulang, datanya akan diperbarui. Perubahan antar-snapshot adalah perubahan nilai tercatat, bukan return investasi murni jika ada setor atau tarik dana.</p></section>
@@ -142,8 +142,19 @@ function renderAllocation(snap,total){
   </div>
  </div>`;
 }
-function renderWallets(snap,total){let body=document.getElementById('walletTable');if(!snap||!snap.values.length){body.innerHTML='<tr><td colspan="5" class="empty">Belum ada data wallet pada tanggal ini.</td></tr>';return}
- body.innerHTML=snap.values.map(v=>{let w=state.wallets.find(x=>x.id===v.walletId),name=v.walletName||w?.name||'Wallet dihapus',category=v.category||w?.category||'Lainnya',amt=Number(v.amount||0),pct=total?amt/total*100:0;return `<tr><td class="wallet-name">${esc(name)}</td><td><span class="tag">${esc(category)}</span></td><td>${rupiah(amt)}</td><td>${pct.toFixed(1)}%</td><td>${w?`<button class="soft small" onclick="editWallet('${w.id}')">Edit</button> <button class="danger small" onclick="deleteWallet('${w.id}')">Hapus</button>`:'<span class="muted">Arsip</span>'}</td></tr>`}).join('');
+function renderWallets(snap,total){
+ let body=document.getElementById('walletTable');
+ if(!snap||!snap.values.length){body.innerHTML='<tr><td colspan="5" class="empty">Belum ada data wallet pada tanggal ini.</td></tr>';return}
+ // Tampilkan wallet aktif mengikuti urutan master state.wallets; wallet arsip tetap ditampilkan di bagian bawah.
+ let activeValues=state.wallets.map(w=>snap.values.find(v=>v.walletId===w.id)).filter(Boolean);
+ let archivedValues=snap.values.filter(v=>!state.wallets.some(w=>w.id===v.walletId));
+ let orderedValues=[...activeValues,...archivedValues];
+ body.innerHTML=orderedValues.map(v=>{
+  let index=state.wallets.findIndex(x=>x.id===v.walletId),w=index>=0?state.wallets[index]:null;
+  let name=v.walletName||w?.name||'Wallet dihapus',category=v.category||w?.category||'Lainnya',amt=Number(v.amount||0),pct=total?amt/total*100:0;
+  let controls=w?`<button class="soft small" title="Naikkan posisi" onclick="moveWallet('${w.id}',-1)" ${index===0?'disabled':''}>↑</button> <button class="soft small" title="Turunkan posisi" onclick="moveWallet('${w.id}',1)" ${index===state.wallets.length-1?'disabled':''}>↓</button> <button class="soft small" onclick="editWallet('${w.id}')">Edit</button> <button class="danger small" onclick="deleteWallet('${w.id}')">Hapus</button>`:'<span class="muted">Arsip</span>';
+  return `<tr><td class="wallet-name">${esc(name)}</td><td><span class="tag">${esc(category)}</span></td><td>${rupiah(amt)}</td><td>${pct.toFixed(1)}%</td><td style="white-space:nowrap">${controls}</td></tr>`;
+ }).join('');
 }
 function renderInputs(snap){let el=document.getElementById('snapshotInputs');if(!state.wallets.length){el.innerHTML='<div class="empty">Tambahkan wallet untuk mulai mencatat.</div>';return}
  el.innerHTML=state.wallets.map(w=>{let val=snap?.values.find(x=>x.walletId===w.id)?.amount??'';return `<div class="wallet-input"><label>${esc(w.name)} <span class="muted">· ${esc(w.category)}</span></label><input type="number" min="0" step="1" data-wallet="${w.id}" placeholder="0" value="${val}"></div>`}).join('');
@@ -185,6 +196,21 @@ window.editWallet=id=>{
 
  save();
  toast('Nama dan kategori wallet berhasil diperbarui di seluruh riwayat');
+};
+window.moveWallet=(id,direction)=>{
+ let index=state.wallets.findIndex(w=>w.id===id);
+ let target=index+direction;
+ if(index<0||target<0||target>=state.wallets.length)return;
+ [state.wallets[index],state.wallets[target]]=[state.wallets[target],state.wallets[index]];
+ let sortSelect=document.getElementById('walletSortSelect');
+ if(sortSelect)sortSelect.value='manual';
+ save();
+};
+document.getElementById('walletSortSelect').onchange=e=>{
+ let mode=e.target.value;
+ if(mode==='az')state.wallets.sort((a,b)=>a.name.localeCompare(b.name,'id',{sensitivity:'base'}));
+ else if(mode==='za')state.wallets.sort((a,b)=>b.name.localeCompare(a.name,'id',{sensitivity:'base'}));
+ save();
 };
 window.deleteWallet=id=>{let w=state.wallets.find(x=>x.id===id);if(!w||!confirm('Hapus wallet '+w.name+'? Wallet akan dihapus dari daftar aktif, tetapi catatan snapshot terdahulu tetap dipertahankan.'))return;state.wallets=state.wallets.filter(x=>x.id!==id);save();toast('Wallet dihapus dari daftar aktif; riwayat tetap aman')};
 window.deleteSnapshot=date=>{if(!confirm('Hapus snapshot '+fmtDate(date)+'?'))return;state.snapshots=state.snapshots.filter(s=>s.date!==date);save();toast('Snapshot dihapus')};
