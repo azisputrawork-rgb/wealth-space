@@ -161,7 +161,31 @@ document.getElementById('addWalletBtn').onclick=()=>{let name=prompt('Nama walle
 document.getElementById('addCategoryBtn').onclick=()=>{let name=prompt('Nama kategori baru:');if(!name||!name.trim())return;if(state.categories.some(c=>c.toLowerCase()===name.trim().toLowerCase())){alert('Kategori sudah ada.');return}state.categories.push(name.trim());save();toast('Kategori ditambahkan')};
 window.renameCategory=i=>{let old=state.categories[i];if(old===undefined)return;let name=prompt('Ubah nama kategori:',old);if(!name||!name.trim())return;if(state.categories.some((c,j)=>j!==i&&c.toLowerCase()===name.trim().toLowerCase())){alert('Nama kategori sudah digunakan.');return}state.categories[i]=name.trim();state.wallets.forEach(w=>{if(w.category===old)w.category=name.trim()});save();toast('Kategori berhasil diubah')};
 window.deleteCategory=i=>{let cat=state.categories[i];if(cat===undefined)return;let used=state.wallets.filter(w=>w.category===cat);if(used.length){alert('Kategori ini masih digunakan oleh '+used.length+' wallet. Pindahkan wallet ke kategori lain terlebih dahulu melalui tombol Edit pada daftar wallet.');return}if(!confirm('Hapus kategori '+cat+'?'))return;state.categories.splice(i,1);save();toast('Kategori dihapus')};
-window.editWallet=id=>{let w=state.wallets.find(x=>x.id===id);if(!w)return;let name=prompt('Ubah nama wallet:',w.name);if(name===null)return;if(!name.trim())return;let category=chooseCategory(w.category);if(!category)return;w.name=name.trim();w.category=category;save();toast('Wallet berhasil diperbarui')};
+window.editWallet=id=>{
+ let w=state.wallets.find(x=>x.id===id);
+ if(!w)return;
+ let name=prompt('Ubah nama wallet:',w.name);
+ if(name===null)return;
+ if(!name.trim())return;
+ let category=chooseCategory(w.category);
+ if(!category)return;
+
+ // Perbarui master wallet dan seluruh snapshot historis yang merujuk walletId ini.
+ // Dengan begitu nama/kategori konsisten di input, daftar wallet, dan riwayat lama.
+ w.name=name.trim();
+ w.category=category;
+ state.snapshots.forEach(snapshot=>{
+  (snapshot.values||[]).forEach(value=>{
+   if(value.walletId===id){
+    value.walletName=w.name;
+    value.category=w.category;
+   }
+  });
+ });
+
+ save();
+ toast('Nama dan kategori wallet berhasil diperbarui di seluruh riwayat');
+};
 window.deleteWallet=id=>{let w=state.wallets.find(x=>x.id===id);if(!w||!confirm('Hapus wallet '+w.name+'? Wallet akan dihapus dari daftar aktif, tetapi catatan snapshot terdahulu tetap dipertahankan.'))return;state.wallets=state.wallets.filter(x=>x.id!==id);save();toast('Wallet dihapus dari daftar aktif; riwayat tetap aman')};
 window.deleteSnapshot=date=>{if(!confirm('Hapus snapshot '+fmtDate(date)+'?'))return;state.snapshots=state.snapshots.filter(s=>s.date!==date);save();toast('Snapshot dihapus')};
 document.getElementById('snapshotForm').onsubmit=e=>{e.preventDefault();let date=document.getElementById('snapshotDateInput').value;if(!date)return;let values=[...document.querySelectorAll('[data-wallet]')].map(i=>{let w=state.wallets.find(x=>x.id===i.dataset.wallet);return {walletId:i.dataset.wallet,walletName:w?.name||'Wallet',category:w?.category||'Lainnya',amount:Math.max(0,Number(i.value)||0)}});let note=document.getElementById('snapshotNote').value.trim();let snap={date,values,note};let idx=state.snapshots.findIndex(s=>s.date===date);if(idx>=0)state.snapshots[idx]=snap;else state.snapshots.push(snap);selectedDashboardDate=date;save();toast('Snapshot berhasil disimpan')};
